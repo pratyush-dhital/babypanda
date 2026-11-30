@@ -1,43 +1,94 @@
 import { useEffect, useRef } from 'react';
 import { Check, Microscope, Award } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { animate, createScope, stagger } from 'animejs';
 import { SectionHeading } from '../components/SectionHeading';
 import { STORY_CONTENT, MILESTONES, RND_INFO } from '../data/babypanda';
-
-gsap.registerPlugin(ScrollTrigger);
 
 export function StoryMilestonesSection() {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReduced || !ref.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.from('[data-story-anim]', {
-        opacity: 0,
-        y: 20,
-        duration: 0.55,
-        stagger: 0.1,
-        ease: 'power2.out',
-        immediateRender: false,
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top 92%',
-          once: true,
+    const scope = createScope({ root: ref.current }).add(() => {
+      // 01 / 02 / 03 Process Pillars border draw + kinetic pop
+      const storyObs = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          storyObs.disconnect();
+
+          animate('[data-pillar-line]', {
+            scaleX: [0, 1],
+            duration: 650,
+            delay: stagger(110),
+            ease: 'outExpo',
+          });
+
+          animate('[data-pillar-code]', {
+            scale: [0.6, 1],
+            opacity: [0, 1],
+            duration: 700,
+            delay: stagger(110),
+            ease: 'outElastic(1, 0.6)',
+          });
         },
-      });
-    }, ref);
+        { threshold: 0.2 }
+      );
+      if (ref.current) storyObs.observe(ref.current);
 
-    return () => ctx.revert();
+      // Milestones cascade + animated year counters (2020, 2023)
+      const milestonesEl = document.getElementById('milestones');
+      const milestonesObs = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          milestonesObs.disconnect();
+
+          animate('[data-milestone-card]', {
+            opacity: [0, 1],
+            translateY: [32, 0],
+            duration: 620,
+            delay: stagger(90),
+            ease: 'outExpo',
+          });
+
+          const counters = milestonesEl?.querySelectorAll<HTMLElement>('[data-count-year]');
+          counters?.forEach((el) => {
+            const target = Number(el.dataset.countYear || '0');
+            if (!target) return;
+            const state = { val: 0 };
+            animate(state, {
+              val: target,
+              duration: 1100,
+              ease: 'outExpo',
+              onUpdate: () => {
+                el.textContent = String(Math.round(state.val));
+              },
+            });
+          });
+        },
+        { threshold: 0.18 }
+      );
+      if (milestonesEl) milestonesObs.observe(milestonesEl);
+
+      return () => {
+        storyObs.disconnect();
+        milestonesObs.disconnect();
+      };
+    });
+
+    return () => scope.revert();
   }, []);
 
   return (
-    <section ref={ref} id="story" className="border-t border-ink/10 bg-ivory-alt/70 py-20 backdrop-blur-xs sm:py-28">
+    <section
+      ref={ref}
+      id="story"
+      className="border-t border-ink/10 bg-ivory-alt/70 py-20 backdrop-blur-xs sm:py-28"
+    >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         {/* Our Story */}
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12" data-story-anim>
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <SectionHeading
               eyebrow={STORY_CONTENT.eyebrow}
@@ -61,8 +112,16 @@ export function StoryMilestonesSection() {
 
             <div className="grid grid-cols-1 gap-5 pt-4 sm:grid-cols-3">
               {STORY_CONTENT.values.map((val) => (
-                <div key={val.code} className="border-t border-ink/15 pt-4">
-                  <span className="text-[11px] font-bold tracking-wider text-forest-mid">
+                <div key={val.code} className="relative pt-4">
+                  <span
+                    data-pillar-line
+                    aria-hidden="true"
+                    className="absolute left-0 top-0 h-[1.5px] w-full origin-left bg-ink/20"
+                  />
+                  <span
+                    data-pillar-code
+                    className="inline-block text-[11px] font-bold tracking-wider text-forest-mid"
+                  >
                     {val.code} / {val.title.toUpperCase()}
                   </span>
                   <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{val.detail}</p>
@@ -73,7 +132,7 @@ export function StoryMilestonesSection() {
         </div>
 
         {/* Milestones & Incubation */}
-        <div id="milestones" className="mt-20 border-t border-ink/10 pt-16" data-story-anim>
+        <div id="milestones" className="mt-20 border-t border-ink/10 pt-16">
           <div className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-forest-mid">
             <Award className="h-4 w-4" aria-hidden="true" />
             <span>Milestones &amp; Recognition</span>
@@ -83,26 +142,32 @@ export function StoryMilestonesSection() {
           </h3>
 
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {MILESTONES.map((m) => (
-              <div
-                key={m.year}
-                className="relative rounded-2xl border border-ink/10 bg-paper p-6"
-              >
-                <span className="inline-block rounded-full bg-ivory-alt px-3 py-1 text-xs font-semibold text-forest">
-                  {m.year}
-                </span>
-                <h4 className="mt-4 text-base font-semibold text-ink">{m.title}</h4>
-                <p className="mt-2 text-xs leading-relaxed text-ink-muted">{m.detail}</p>
-              </div>
-            ))}
+            {MILESTONES.map((m) => {
+              const isNumericYear = /^\d{4}$/.test(m.year);
+              return (
+                <div
+                  key={m.year}
+                  data-milestone-card
+                  className="relative rounded-2xl border border-ink/10 bg-paper p-6"
+                >
+                  <span
+                    data-count-year={isNumericYear ? m.year : undefined}
+                    className="inline-block rounded-full bg-ivory-alt px-3 py-1 text-xs font-semibold tabular-nums text-forest"
+                  >
+                    {m.year}
+                  </span>
+                  <h4 className="mt-4 text-base font-semibold text-ink">{m.title}</h4>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-muted">{m.detail}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Research & Development */}
         <div
           id="rnd"
-          data-story-anim
-          className="mt-16 grid grid-cols-1 items-center gap-10 rounded-3xl border border-ink/10 bg-paper p-8 sm:p-12 lg:grid-cols-12"
+          className="relative mt-16 grid grid-cols-1 items-center gap-10 overflow-hidden rounded-3xl border border-ink/10 bg-paper p-8 sm:p-12 lg:grid-cols-12"
         >
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-forest-mid">
@@ -144,4 +209,3 @@ export function StoryMilestonesSection() {
     </section>
   );
 }
-

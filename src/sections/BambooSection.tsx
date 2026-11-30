@@ -1,12 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion } from 'motion/react';
+import { animate, createScope, stagger } from 'animejs';
 import { SectionHeading } from '../components/SectionHeading';
 import { BAMBOO_PRODUCTS } from '../data/babypanda';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface BambooSectionProps {
   onEnquire: (topic: string) => void;
@@ -17,43 +13,67 @@ export function BambooSection({ onEnquire }: BambooSectionProps) {
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReduced || !ref.current) return;
 
-    const ctx = gsap.context(() => {
-      // Calm, organic card & image mask reveal
-      gsap.from('[data-product-card]', {
-        opacity: 0,
-        y: 24,
-        duration: 0.7,
-        stagger: 0.12,
-        ease: 'power2.out',
-        immediateRender: false,
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top 88%',
-          once: true,
+    const scope = createScope({ root: ref.current }).add(() => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+
+          animate('[data-product-card]', {
+            opacity: [0, 1],
+            translateY: [50, 0],
+            scale: [0.94, 1],
+            duration: 700,
+            delay: stagger(100),
+            ease: 'outExpo',
+          });
         },
-      });
+        { threshold: 0.14 }
+      );
 
-      gsap.from('[data-bamboo-mask]', {
-        clipPath: 'inset(10% 0% 0% 0%)',
-        duration: 0.9,
-        stagger: 0.12,
-        ease: 'power2.out',
-        immediateRender: false,
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top 85%',
-          once: true,
-        },
-      });
-    }, ref);
+      if (ref.current) observer.observe(ref.current);
+      return () => observer.disconnect();
+    });
 
-    return () => ctx.revert();
+    return () => scope.revert();
   }, []);
 
+  const handleCardMove = (e: React.PointerEvent<HTMLElement>) => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    const card = e.currentTarget;
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    animate(card, {
+      rotateX: -y * 8,
+      rotateY: x * 8,
+      translateY: -6,
+      duration: 240,
+      ease: 'outQuad',
+    });
+  };
+
+  const handleCardLeave = (e: React.PointerEvent<HTMLElement>) => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    animate(e.currentTarget, {
+      rotateX: 0,
+      rotateY: 0,
+      translateY: 0,
+      duration: 600,
+      ease: 'outElastic(1, 0.6)',
+    });
+  };
+
   return (
-    <section ref={ref} id="bamboo" className="border-t border-ink/10 bg-ivory-alt/70 py-20 backdrop-blur-xs sm:py-28">
+    <section
+      ref={ref}
+      id="bamboo"
+      className="border-t border-ink/10 bg-ivory-alt/70 py-20 backdrop-blur-xs sm:py-28"
+    >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
@@ -71,16 +91,17 @@ export function BambooSection({ onEnquire }: BambooSectionProps) {
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3" style={{ perspective: '1000px' }}>
           {BAMBOO_PRODUCTS.map((product) => (
-            <motion.article
+            <article
               key={product.id}
               data-product-card
-              whileHover={{ y: -6 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="group flex flex-col overflow-hidden rounded-3xl border border-ink/10 bg-paper shadow-sm transition-shadow duration-300 hover:shadow-[0_22px_50px_rgba(32,59,44,0.09)]"
+              onPointerMove={handleCardMove}
+              onPointerLeave={handleCardLeave}
+              className="group flex flex-col overflow-hidden rounded-3xl border border-ink/10 bg-paper shadow-sm transition-shadow duration-300 hover:shadow-[0_24px_54px_rgba(32,59,44,0.12)] will-change-transform"
+              style={{ transformStyle: 'preserve-3d' }}
             >
-              <div data-bamboo-mask className="relative h-72 overflow-hidden bg-ivory">
+              <div className="relative h-72 overflow-hidden bg-ivory">
                 <img
                   src={product.image}
                   alt={product.alt}
@@ -111,11 +132,14 @@ export function BambooSection({ onEnquire }: BambooSectionProps) {
                     className="inline-flex min-h-[44px] w-full items-center justify-between rounded-full border border-ink/15 px-5 py-2.5 text-xs font-semibold text-ink transition-colors duration-200 hover:border-forest hover:bg-forest hover:text-white"
                   >
                     <span>Enquire about {product.name}</span>
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                    <ArrowUpRight
+                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
               </div>
-            </motion.article>
+            </article>
           ))}
         </div>
       </div>

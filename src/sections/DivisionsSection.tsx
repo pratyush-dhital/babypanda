@@ -1,41 +1,116 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Leaf, Layers } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { animate, createScope, createTimeline, stagger, svg } from 'animejs';
 import { SectionHeading } from '../components/SectionHeading';
 import { BAMBOO_PRODUCTS, TERRAFORGE } from '../data/babypanda';
 
-gsap.registerPlugin(ScrollTrigger);
-
 export function DivisionsSection() {
   const ref = useRef<HTMLElement>(null);
+  const [hoveredDiv, setHoveredDiv] = useState<'idle' | 'bamboo' | 'digital'>('idle');
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReduced || !ref.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.from('[data-div-card]', {
-        opacity: 0,
-        y: 24,
-        duration: 0.6,
-        stagger: 0.12,
-        ease: 'power2.out',
-        immediateRender: false,
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top 92%',
-          once: true,
+    const scope = createScope({ root: ref.current }).add(() => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+
+          animate('[data-div-card]', {
+            opacity: [0, 1],
+            translateY: [32, 0],
+            scale: [0.97, 1],
+            duration: 650,
+            delay: stagger(140),
+            ease: 'outExpo',
+          });
         },
-      });
-    }, ref);
+        { threshold: 0.15 }
+      );
 
-    return () => ctx.revert();
+      if (ref.current) observer.observe(ref.current);
+      return () => observer.disconnect();
+    });
+
+    return () => scope.revert();
   }, []);
 
+  // Morph centerpiece dynamically between Bamboo Leaf and Digital Cube/Node
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !ref.current) return;
+
+    const mainShape = ref.current.querySelector('#div-center-morph');
+    const bambooTarget = ref.current.querySelector('#div-shape-bamboo');
+    const digitalTarget = ref.current.querySelector('#div-shape-digital');
+    const veins = ref.current.querySelectorAll('.div-bamboo-vein');
+    const vertices = ref.current.querySelectorAll('.div-digital-vertex');
+
+    if (!mainShape || !bambooTarget || !digitalTarget) return;
+
+    if (hoveredDiv === 'bamboo') {
+      const a1 = animate(mainShape, {
+        d: svg.morphTo(bambooTarget, 0.25),
+        duration: 650,
+        ease: 'outExpo',
+      });
+      const a2 = animate(svg.createDrawable(veins), {
+        draw: ['0 0', '0 1'],
+        duration: 600,
+        delay: stagger(80),
+        ease: 'outQuad',
+      });
+      const a3 = animate(vertices, { opacity: 0, scale: 0, duration: 250 });
+      return () => {
+        a1.pause();
+        a2.pause();
+        a3.pause();
+      };
+    }
+
+    if (hoveredDiv === 'digital') {
+      const a1 = animate(mainShape, {
+        d: svg.morphTo(digitalTarget, 0.25),
+        duration: 650,
+        ease: 'outExpo',
+      });
+      const a2 = animate(vertices, {
+        opacity: [0, 1],
+        scale: [0.3, 1.2, 1],
+        duration: 500,
+        delay: stagger(60),
+        ease: 'outElastic(1, 0.6)',
+      });
+      const a3 = animate(veins, { opacity: 0, duration: 200 });
+      return () => {
+        a1.pause();
+        a2.pause();
+        a3.pause();
+      };
+    }
+
+    // Idle state: breathe smoothly between Bamboo and Digital forms
+    const idleTl = createTimeline({
+      loop: true,
+      defaults: { duration: 2200, ease: 'inOutSine' },
+    });
+    idleTl
+      .add(mainShape, { d: svg.morphTo(digitalTarget, 0.25) })
+      .add(mainShape, { d: svg.morphTo(bambooTarget, 0.25) });
+
+    animate(veins, { opacity: 0.35, duration: 400 });
+    animate(vertices, { opacity: 0.45, scale: 0.85, duration: 400 });
+
+    return () => {
+      idleTl.pause();
+    };
+  }, [hoveredDiv]);
+
   return (
-    <section ref={ref} className="border-t border-ink/10 py-20 sm:py-28">
+    <section ref={ref} className="relative overflow-hidden border-t border-ink/10 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <SectionHeading
           eyebrow="Two Directions. One Vision."
@@ -49,12 +124,14 @@ export function DivisionsSection() {
           align="center"
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-          {/* Division 1: Bamboo Products (Warm / Earthy) */}
+        <div className="mt-12 grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
+          {/* Division 1: Bamboo Products */}
           <Link
             to="/bamboo"
             data-div-card
-            className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl border border-ink/15 bg-paper/75 p-8 backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 sm:p-10"
+            onMouseEnter={() => setHoveredDiv('bamboo')}
+            onMouseLeave={() => setHoveredDiv('idle')}
+            className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl border border-ink/15 bg-paper/80 p-8 backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 sm:p-10"
           >
             <div>
               <div className="flex items-center justify-between">
@@ -102,16 +179,85 @@ export function DivisionsSection() {
             </div>
           </Link>
 
-          {/* Division 2: Digital Products (Contemporary / Tech + TerraForge) */}
+          {/* Interactive Morphing SVG Centerpiece */}
+          <div
+            aria-hidden="true"
+            className="mx-auto flex flex-col items-center justify-center py-2 lg:px-2"
+          >
+            <div className="flex h-28 w-28 items-center justify-center rounded-full border border-ink/15 bg-paper/85 shadow-md backdrop-blur-md">
+              <svg viewBox="0 0 120 120" fill="none" className="h-20 w-20">
+                <defs>
+                  {/* Layered Bamboo Leaf Silhouette */}
+                  <path
+                    id="div-shape-bamboo"
+                    d="M60 14 C86 24, 102 48, 96 74 C90 96, 72 106, 60 108 C48 106, 30 96, 24 74 C18 48, 34 24, 60 14 Z"
+                  />
+                  {/* 3D Isometric Cube Silhouette */}
+                  <path
+                    id="div-shape-digital"
+                    d="M60 14 L100 37 L100 83 L60 106 L20 83 L20 37 Z"
+                  />
+                </defs>
+
+                <path
+                  id="div-center-morph"
+                  d="M60 14 C86 24, 102 48, 96 74 C90 96, 72 106, 60 108 C48 106, 30 96, 24 74 C18 48, 34 24, 60 14 Z"
+                  fill={hoveredDiv === 'digital' ? '#203B2C' : '#D8EE9A'}
+                  fillOpacity={hoveredDiv === 'digital' ? 0.16 : 0.48}
+                  stroke="#203B2C"
+                  strokeWidth="1.8"
+                  className="transition-colors duration-300"
+                />
+
+                {/* Bamboo veins */}
+                <path
+                  className="div-bamboo-vein"
+                  d="M60 22 V100"
+                  stroke="#203B2C"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <path
+                  className="div-bamboo-vein"
+                  d="M60 54 L80 40"
+                  stroke="#203B2C"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  className="div-bamboo-vein"
+                  d="M60 72 L40 58"
+                  stroke="#203B2C"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                />
+
+                {/* Digital wireframe vertices */}
+                <circle className="div-digital-vertex" cx="60" cy="14" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+                <circle className="div-digital-vertex" cx="100" cy="37" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+                <circle className="div-digital-vertex" cx="100" cy="83" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+                <circle className="div-digital-vertex" cx="60" cy="106" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+                <circle className="div-digital-vertex" cx="20" cy="83" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+                <circle className="div-digital-vertex" cx="20" cy="37" r="3.5" fill="#D8EE9A" stroke="#203B2C" strokeWidth="1" />
+              </svg>
+            </div>
+            <span className="mt-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+              {hoveredDiv === 'bamboo'
+                ? 'Organic · Bamboo'
+                : hoveredDiv === 'digital'
+                  ? 'Spatial · Digital'
+                  : 'One Vision'}
+            </span>
+          </div>
+
+          {/* Division 2: Digital Products */}
           <Link
             to="/digital"
             data-div-card
+            onMouseEnter={() => setHoveredDiv('digital')}
+            onMouseLeave={() => setHoveredDiv('idle')}
             className="dark-surface group relative flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl border border-lime/20 bg-forest-deep p-8 text-ivory transition-transform duration-300 hover:-translate-y-1 sm:p-10"
           >
-            <div
-              className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-lime/15"
-              aria-hidden="true"
-            />
             <div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 rounded-full border border-lime/30 bg-forest px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-lime">
@@ -144,7 +290,7 @@ export function DivisionsSection() {
                 <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-forest-deep/30 to-transparent" />
                 <div className="absolute bottom-3 left-4 flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-lime" aria-hidden="true" />
-                  <span className="text-xs font-semibold tracking-wider text-lime uppercase">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-lime">
                     Featured: TerraForge
                   </span>
                 </div>
@@ -156,4 +302,3 @@ export function DivisionsSection() {
     </section>
   );
 }
-
