@@ -10,7 +10,7 @@ interface DigitalPageProps {
 export function DigitalPage({ onEnquire }: DigitalPageProps) {
   return (
     <>
-      <section className="bg-ivory pt-12 pb-4 sm:pt-16">
+      <section className="pt-12 pb-4 sm:pt-16">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
           <Link
             to="/"

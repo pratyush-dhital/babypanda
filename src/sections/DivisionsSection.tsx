@@ -35,7 +35,7 @@ export function DivisionsSection() {
   }, []);
 
   return (
-    <section ref={ref} className="bg-ivory py-20 sm:py-28">
+    <section ref={ref} className="border-t border-ink/10 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <SectionHeading
           eyebrow="Two Directions. One Vision."
@@ -54,7 +54,7 @@ export function DivisionsSection() {
           <Link
             to="/bamboo"
             data-div-card
-            className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl border border-ink/10 bg-ivory-alt p-8 transition-transform duration-300 hover:-translate-y-1 sm:p-10"
+            className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl border border-ink/15 bg-paper/75 p-8 backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 sm:p-10"
           >
             <div>
               <div className="flex items-center justify-between">

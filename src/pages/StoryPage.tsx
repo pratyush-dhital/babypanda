@@ -6,7 +6,7 @@ import { ContactSection } from '../sections/ContactSection';
 export function StoryPage() {
   return (
     <>
-      <section className="bg-ivory-alt pt-12 pb-2 sm:pt-16">
+      <section className="bg-ivory-alt/70 pt-12 pb-2 sm:pt-16">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
           <Link
             to="/"

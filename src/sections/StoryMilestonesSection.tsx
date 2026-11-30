@@ -34,7 +34,7 @@ export function StoryMilestonesSection() {
   }, []);
 
   return (
-    <section ref={ref} id="story" className="bg-ivory-alt py-20 sm:py-28">
+    <section ref={ref} id="story" className="border-t border-ink/10 bg-ivory-alt/70 py-20 backdrop-blur-xs sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         {/* Our Story */}
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12" data-story-anim>

@@ -11,7 +11,7 @@ interface BambooPageProps {
 export function BambooPage({ onEnquire }: BambooPageProps) {
   return (
     <>
-      <section className="bg-ivory pt-12 pb-10 sm:pt-16">
+      <section className="pt-12 pb-10 sm:pt-16">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
           <Link
             to="/"

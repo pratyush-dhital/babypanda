@@ -36,7 +36,7 @@ export function ContactSection({ defaultTopic = 'General Enquiry' }: ContactSect
   };
 
   return (
-    <section id="contact" className="bg-ivory py-20 sm:py-28">
+    <section id="contact" className="border-t border-ink/10 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="dark-surface relative overflow-hidden rounded-[2rem] bg-forest p-8 text-ivory sm:p-12 lg:grid lg:grid-cols-12 lg:gap-12 lg:p-16">
           <div className="lg:col-span-6">
